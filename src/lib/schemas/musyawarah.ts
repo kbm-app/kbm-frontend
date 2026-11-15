@@ -24,7 +24,13 @@ export const notulensiSchema = z.object({
   status_tindak_lanjut: z.enum(['open', 'selesai', 'ditunda']).optional(),
 })
 
+export const tindakLanjutNotulensiSchema = z.object({
+  tindak_lanjut: z.string().max(5000).optional().nullable(),
+  status_tindak_lanjut: z.enum(['open', 'selesai', 'ditunda']),
+})
+
 export type StoreMusyawarahData = z.infer<typeof storeMusyawarahSchema>
 export type UpdateMusyawarahData = z.infer<typeof updateMusyawarahSchema>
 export type UpdateLaporanData = z.infer<typeof updateLaporanSchema>
 export type NotulensiData = z.infer<typeof notulensiSchema>
+export type TindakLanjutNotulensiData = z.infer<typeof tindakLanjutNotulensiSchema>

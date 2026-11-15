@@ -4,13 +4,14 @@ import { useState } from 'react'
 import { format } from 'date-fns'
 import { id as localeId } from 'date-fns/locale'
 import { toast } from 'sonner'
-import { RefreshCw, CheckCircle, AlertCircle } from 'lucide-react'
+import { RefreshCw, CheckCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ExportButton } from '@/components/ui/export-button'
 import { PageLoading } from '@/components/ui/page-loading'
 import { LaporanKelasCard } from './LaporanKelasCard'
 import { NotulensiList } from './NotulensiList'
+import { TindakLanjutNotulensi } from './TindakLanjutNotulensi'
 import { useMusyawarahDetail, useSelesaiMusyawarah, useRegenerateMusyawarah } from '@/hooks/useMusyawarah'
 import { EvaluasiPerKelas } from '@/types/musyawarah'
 import { cn } from '@/lib/utils'
@@ -92,24 +93,12 @@ export function MusyawarahDetail({ musyawarahId }: Props) {
         </div>
       </div>
 
-      {/* Banner notulensi open dari musyawarah sebelumnya */}
-      {notulensiOpen.length > 0 && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 px-4 py-3">
-          <div className="flex items-center gap-2 mb-2">
-            <AlertCircle className="size-4 text-amber-600 shrink-0" />
-            <p className="text-sm font-semibold text-amber-700 dark:text-amber-400">
-              {notulensiOpen.length} poin notulensi dari bulan lalu masih open
-            </p>
-          </div>
-          <ul className="space-y-1 pl-6">
-            {notulensiOpen.map((n) => (
-              <li key={n.id} className="text-xs text-amber-800 dark:text-amber-300 list-disc">
-                {n.isi}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {/* Tindak lanjut poin notulensi bulan lalu */}
+      <TindakLanjutNotulensi
+        musyawarahId={musyawarahId}
+        items={notulensiOpen}
+        isSelesai={isSelesai}
+      />
 
       {/* Laporan per kelas */}
       {laporan.length === 0 ? (

@@ -11,6 +11,7 @@ import {
   UpdateMusyawarahData,
   UpdateLaporanData,
   NotulensiData,
+  TindakLanjutNotulensiData,
 } from '@/lib/schemas/musyawarah'
 
 // --- Musyawarah ---
@@ -154,6 +155,20 @@ export const useDeleteNotulensi = (musyawarahId: number) => {
       api.delete(`/api/musyawarah/${musyawarahId}/notulensi/${notulensiId}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['musyawarah'] })
+      queryClient.invalidateQueries({ queryKey: ['musyawarah', musyawarahId] })
+    },
+  })
+}
+
+export const useUpdateTindakLanjutNotulensi = (musyawarahId: number) => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ notulensiId, ...payload }: TindakLanjutNotulensiData & { notulensiId: number }) =>
+      api.put<{ notulensi: NotulensiMusyawarah }>(
+        `/api/musyawarah/${musyawarahId}/notulensi/${notulensiId}/tindak-lanjut`,
+        payload
+      ),
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['musyawarah', musyawarahId] })
     },
   })

@@ -47,6 +47,8 @@ export interface NotulensiMusyawarah {
   isi: string
   penanggung_jawab: string | null
   status_tindak_lanjut: StatusTindakLanjut
+  tindak_lanjut: string | null
+  tindak_lanjut_musyawarah_id: number | null
   created_at: string
   updated_at: string
 }
