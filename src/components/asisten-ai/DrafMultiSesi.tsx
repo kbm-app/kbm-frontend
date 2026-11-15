@@ -49,6 +49,13 @@ interface SesiDraftItem {
   pertemuan_id_ada: number | null
   terpilih: boolean
   program_id: number | null
+  jadwal_id: number | null
+  /** Tidak cocok jadwal kelas (hari tanpa jadwal / hari libur) — wajib dikonfirmasi sebelum disimpan */
+  di_luar_jadwal: boolean
+  libur: string | null
+  peringatan: string[]
+  konfirmasiDiLuarJadwal: boolean
+  /** Kosong = server memakai jam jadwal */
   jam_mulai: string
   jam_selesai: string
   materi: string
@@ -65,8 +72,9 @@ export default function DrafMultiSesi({ kelasId, kelasNama, data, onKembali, onT
 
   const defaultProgramId = referensi.program[0]?.id ?? ''
   const [globalProgramId, setGlobalProgramId] = useState<number | ''>(defaultProgramId)
-  const [globalJamMulai, setGlobalJamMulai] = useState('08:00')
-  const [globalJamSelesai, setGlobalJamSelesai] = useState('09:30')
+  // Tanpa nilai bawaan: sesi berjadwal memakai jam jadwal; sesi di luar jadwal harus diisi jamnya.
+  const [globalJamMulai, setGlobalJamMulai] = useState('')
+  const [globalJamSelesai, setGlobalJamSelesai] = useState('')
   const [tutupSesi, setTutupSesi] = useState(true)
   const [kirimNotifikasi, setKirimNotifikasi] = useState(false)
   const [expandedTanggal, setExpandedTanggal] = useState<string | null>(null)
@@ -108,8 +116,14 @@ export default function DrafMultiSesi({ kelasId, kelasNama, data, onKembali, onT
         tanggal: s.tanggal,
         sudah_ada: Boolean(s.sudah_ada),
         pertemuan_id_ada: s.pertemuan_id_ada ?? null,
-        terpilih: !s.sudah_ada,
+        // Sesi di luar jadwal tidak terpilih otomatis; harus dikonfirmasi admin dulu
+        terpilih: !s.sudah_ada && !s.di_luar_jadwal,
         program_id: s.program_id,
+        jadwal_id: s.jadwal_id ?? null,
+        di_luar_jadwal: Boolean(s.di_luar_jadwal),
+        libur: s.libur ?? null,
+        peringatan: s.peringatan ?? [],
+        konfirmasiDiLuarJadwal: false,
         jam_mulai: s.jam_mulai ?? '',
         jam_selesai: s.jam_selesai ?? '',
         materi: s.materi ?? '',
@@ -123,10 +137,21 @@ export default function DrafMultiSesi({ kelasId, kelasNama, data, onKembali, onT
   const sesiTerpilih = sesiList.filter((s) => s.terpilih && !s.sudah_ada)
   const sesiDilewati = sesiList.filter((s) => s.sudah_ada)
 
+  const sesiDiLuarJadwal = sesiBaru.filter((s) => s.di_luar_jadwal)
+
+  // "Pilih semua" tidak ikut memilih sesi di luar jadwal yang belum dikonfirmasi
   const togglePilihSemua = (checked: boolean) => {
     setSesiList((prev) =>
-      prev.map((s) => (s.sudah_ada ? s : { ...s, terpilih: checked }))
+      prev.map((s) => {
+        if (s.sudah_ada) return s
+        if (checked && s.di_luar_jadwal && !s.konfirmasiDiLuarJadwal) return s
+        return { ...s, terpilih: checked }
+      })
     )
+  }
+
+  const ubahSesi = (tanggal: string, perubahan: Partial<SesiDraftItem>) => {
+    setSesiList((prev) => prev.map((s) => (s.tanggal === tanggal ? { ...s, ...perubahan } : s)))
   }
 
   const ubahMurid = (tanggal: string, muridId: number, status: StatusAbsensiMurid) => {
@@ -148,19 +173,42 @@ export default function DrafMultiSesi({ kelasId, kelasNama, data, onKembali, onT
     if (!globalProgramId) return toast.error('Pilih Program terlebih dahulu.')
     if (sesiTerpilih.length === 0) return toast.error('Tidak ada sesi baru yang dipilih untuk disimpan.')
 
+    // Sesi di luar jadwal harus dikonfirmasi eksplisit (server juga menolaknya tanpa konfirmasi)
+    const belumKonfirmasi = sesiTerpilih.filter((s) => s.di_luar_jadwal && !s.konfirmasiDiLuarJadwal)
+    if (belumKonfirmasi.length > 0) {
+      return toast.error(
+        `Sesi di luar jadwal belum dikonfirmasi: ${belumKonfirmasi.map((s) => s.tanggal).join(', ')}. ` +
+          'Centang konfirmasi pada sesi tersebut, atau batalkan pilihannya.'
+      )
+    }
+
+    // Sesi berjadwal memakai jam jadwal bila kosong; sesi di luar jadwal wajib punya jam sendiri
+    const tanpaJam = sesiTerpilih.filter(
+      (s) =>
+        !s.jadwal_id &&
+        (!(s.jam_mulai || globalJamMulai) || (tutupSesi && !(s.jam_selesai || globalJamSelesai)))
+    )
+    if (tanpaJam.length > 0) {
+      return toast.error(
+        `Isi jam mulai${tutupSesi ? ' dan selesai' : ''} untuk sesi tanpa jadwal: ${tanpaJam.map((s) => s.tanggal).join(', ')}.`
+      )
+    }
+
     const payload: SimpanAbsensiAiPayload = {
       kelas_id: kelasId,
       sesi: sesiTerpilih.map((s) => {
         const programIdFinal = s.program_id || Number(globalProgramId)
-        const jamMulaiFinal = s.jam_mulai || globalJamMulai || '08:00'
-        const jamSelesaiFinal = tutupSesi ? (s.jam_selesai || globalJamSelesai || '09:30') : null
+        // Kosong untuk sesi berjadwal = server mengisi dari jadwal
+        const jamMulaiFinal = s.jam_mulai || globalJamMulai || null
+        const jamSelesaiFinal = tutupSesi ? (s.jam_selesai || globalJamSelesai || null) : null
 
         return {
           tanggal: s.tanggal,
           program_id: programIdFinal,
-          jadwal_id: null,
+          jadwal_id: s.jadwal_id,
           jam_mulai: jamMulaiFinal,
           jam_selesai: jamSelesaiFinal,
+          konfirmasi_di_luar_jadwal: s.di_luar_jadwal && s.konfirmasiDiLuarJadwal,
           materi: s.materi.trim() || null,
           pengajar: s.pengajar.length
             ? s.pengajar
@@ -226,6 +274,20 @@ export default function DrafMultiSesi({ kelasId, kelasNama, data, onKembali, onT
         </div>
       </div>
 
+      {/* Peringatan sesi di luar jadwal */}
+      {sesiDiLuarJadwal.length > 0 && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 dark:border-rose-900 dark:bg-rose-950/30 px-3.5 py-2.5 text-sm space-y-1">
+          <p className="flex items-center gap-1.5 font-medium text-rose-800 dark:text-rose-300">
+            <AlertTriangle className="size-4 shrink-0" />
+            {sesiDiLuarJadwal.length} sesi tidak sesuai jadwal kelas
+          </p>
+          <p className="text-xs text-rose-800/90 dark:text-rose-300/90">
+            Sesi ini jatuh di hari tanpa jadwal atau hari libur, jadi tidak dipilih otomatis. Periksa tanggalnya;
+            jika memang sesi khusus/pengganti, centang konfirmasi pada sesi tersebut.
+          </p>
+        </div>
+      )}
+
       {/* Catatan / Nama Tidak Dikenali */}
       {(hasil.catatan.length > 0 || hasil.nama_tidak_dikenali.length > 0) && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/30 px-3.5 py-2.5 text-sm space-y-1">
@@ -263,7 +325,7 @@ export default function DrafMultiSesi({ kelasId, kelasNama, data, onKembali, onT
               ))}
             </select>
           </Field>
-          <Field label="Jam Mulai Default">
+          <Field label="Jam Mulai (sesi tanpa jadwal)" hint="Sesi berjadwal memakai jam jadwal">
             <input
               type="time"
               value={globalJamMulai}
@@ -271,7 +333,7 @@ export default function DrafMultiSesi({ kelasId, kelasNama, data, onKembali, onT
               className={inputClass}
             />
           </Field>
-          <Field label="Jam Selesai Default">
+          <Field label="Jam Selesai (sesi tanpa jadwal)" hint="Sesi berjadwal memakai jam jadwal">
             <input
               type="time"
               value={globalJamSelesai}
@@ -363,12 +425,25 @@ export default function DrafMultiSesi({ kelasId, kelasNama, data, onKembali, onT
                         <span className="text-xs font-medium bg-muted text-muted-foreground px-2 py-0.5 rounded-full">
                           Sudah Ada di Database (Dilewati)
                         </span>
+                      ) : s.di_luar_jadwal ? (
+                        <span className="text-xs font-medium bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 px-2 py-0.5 rounded-full">
+                          Di luar jadwal
+                        </span>
                       ) : (
                         <span className="text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 px-2 py-0.5 rounded-full">
-                          Baru
+                          Sesuai jadwal
                         </span>
                       )}
                     </div>
+                    {!s.sudah_ada && (
+                      <div className="text-xs text-muted-foreground mt-0.5">
+                        {s.jam_mulai
+                          ? `${s.jam_mulai}${s.jam_selesai ? `–${s.jam_selesai}` : ''}`
+                          : s.jadwal_id
+                          ? 'Jam mengikuti jadwal'
+                          : 'Jam belum diisi'}
+                      </div>
+                    )}
                     <div className="flex items-center gap-3 text-xs text-muted-foreground mt-0.5">
                       <span className="text-emerald-700 dark:text-emerald-400">{jmlHadir} Hadir</span>
                       {jmlIzin > 0 && <span className="text-blue-600">{jmlIzin} Izin</span>}
@@ -389,9 +464,54 @@ export default function DrafMultiSesi({ kelasId, kelasNama, data, onKembali, onT
                   </Button>
                 </div>
 
+                {/* Peringatan & konfirmasi sesi di luar jadwal */}
+                {!s.sudah_ada && s.di_luar_jadwal && (
+                  <div className="border-t border-rose-200/70 dark:border-rose-900/70 px-3 py-2.5 space-y-1.5 text-xs">
+                    {s.peringatan.map((p, i) => (
+                      <p key={i} className="flex items-start gap-1.5 text-rose-800 dark:text-rose-300">
+                        <AlertTriangle className="size-3.5 shrink-0 mt-0.5" /> {p}
+                      </p>
+                    ))}
+                    <label className="flex items-start gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={s.konfirmasiDiLuarJadwal}
+                        onChange={(e) =>
+                          ubahSesi(s.tanggal, {
+                            konfirmasiDiLuarJadwal: e.target.checked,
+                            terpilih: e.target.checked,
+                          })
+                        }
+                        className="mt-0.5 size-4 rounded"
+                      />
+                      <span>Saya konfirmasi sesi ini memang di luar jadwal (sesi khusus/pengganti) dan ingin menyimpannya.</span>
+                    </label>
+                  </div>
+                )}
+
                 {/* Detail Presensi Murid per Tanggal (jika expanded) */}
                 {isExpanded && (
                   <div className="border-t border-border/70 p-3.5 bg-background/50 space-y-2">
+                    {!s.sudah_ada && (
+                      <div className="grid grid-cols-2 gap-2 pb-2">
+                        <Field label="Jam mulai" hint={s.jadwal_id ? 'Kosong = jam jadwal' : undefined}>
+                          <input
+                            type="time"
+                            value={s.jam_mulai}
+                            onChange={(e) => ubahSesi(s.tanggal, { jam_mulai: e.target.value })}
+                            className={inputClass}
+                          />
+                        </Field>
+                        <Field label="Jam selesai" hint={s.jadwal_id ? 'Kosong = jam jadwal' : undefined}>
+                          <input
+                            type="time"
+                            value={s.jam_selesai}
+                            onChange={(e) => ubahSesi(s.tanggal, { jam_selesai: e.target.value })}
+                            className={inputClass}
+                          />
+                        </Field>
+                      </div>
+                    )}
                     <p className="text-xs font-semibold text-muted-foreground">Presensi Murid ({s.tanggal}):</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {referensi.murid.map((m) => {

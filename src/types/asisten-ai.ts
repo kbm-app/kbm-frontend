@@ -23,6 +23,11 @@ export interface SesiItemEkstrak {
   jam_selesai: string | null
   program_id: number | null
   jadwal_id?: number | null
+  /** Sesi tidak cocok dengan jadwal kelas (hari tanpa jadwal atau hari libur) */
+  di_luar_jadwal?: boolean
+  /** Keterangan libur bila tanggalnya jatuh di hari libur */
+  libur?: string | null
+  peringatan?: string[]
   materi: string | null
   status_murid_lain: 'hadir' | 'alpha' | 'tidak_diketahui'
   pengajar: {
@@ -79,9 +84,12 @@ export interface SimpanSesiItemPayload {
   tanggal: string
   program_id: number
   jadwal_id: number | null
-  jam_mulai: string
+  /** null = server mengisi dari jadwal */
+  jam_mulai: string | null
   jam_selesai: string | null
   materi: string | null
+  /** Wajib true agar sesi yang tidak cocok jadwal kelas diterima server */
+  konfirmasi_di_luar_jadwal?: boolean
   pengajar: {
     pengajar_id: number
     status: StatusAbsensiPengajar
