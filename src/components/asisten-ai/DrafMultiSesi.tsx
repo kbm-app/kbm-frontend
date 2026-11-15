@@ -44,6 +44,8 @@ type IsianMurid = {
 }
 
 interface SesiDraftItem {
+  /** Pengenal unik sesi di layar ini: satu tanggal bisa punya beberapa sesi (mis. Maghrib dan Isya) */
+  kunci: string
   tanggal: string
   sudah_ada: boolean
   pertemuan_id_ada: number | null
@@ -77,11 +79,11 @@ export default function DrafMultiSesi({ kelasId, kelasNama, data, onKembali, onT
   const [globalJamSelesai, setGlobalJamSelesai] = useState('')
   const [tutupSesi, setTutupSesi] = useState(true)
   const [kirimNotifikasi, setKirimNotifikasi] = useState(false)
-  const [expandedTanggal, setExpandedTanggal] = useState<string | null>(null)
+  const [expandedKunci, setExpandedKunci] = useState<string | null>(null)
 
   // Inisialisasi state seluruh sesi
   const [sesiList, setSesiList] = useState<SesiDraftItem[]>(() => {
-    return (hasil.sesi ?? []).map((s) => {
+    return (hasil.sesi ?? []).map((s, idx) => {
       const dariAi = new Map(s.absensi.map((m) => [m.murid_id, m]))
       const statusLain: StatusAbsensiMurid =
         s.status_murid_lain === 'alpha' ? 'alpha' : 'hadir'
@@ -113,6 +115,7 @@ export default function DrafMultiSesi({ kelasId, kelasNama, data, onKembali, onT
         : []
 
       return {
+        kunci: `${s.tanggal}#${idx}`,
         tanggal: s.tanggal,
         sudah_ada: Boolean(s.sudah_ada),
         pertemuan_id_ada: s.pertemuan_id_ada ?? null,
@@ -150,14 +153,16 @@ export default function DrafMultiSesi({ kelasId, kelasNama, data, onKembali, onT
     )
   }
 
-  const ubahSesi = (tanggal: string, perubahan: Partial<SesiDraftItem>) => {
-    setSesiList((prev) => prev.map((s) => (s.tanggal === tanggal ? { ...s, ...perubahan } : s)))
+  const labelSesi = (s: SesiDraftItem) => (s.jam_mulai ? `${s.tanggal} ${s.jam_mulai}` : s.tanggal)
+
+  const ubahSesi = (kunci: string, perubahan: Partial<SesiDraftItem>) => {
+    setSesiList((prev) => prev.map((s) => (s.kunci === kunci ? { ...s, ...perubahan } : s)))
   }
 
-  const ubahMurid = (tanggal: string, muridId: number, status: StatusAbsensiMurid) => {
+  const ubahMurid = (kunci: string, muridId: number, status: StatusAbsensiMurid) => {
     setSesiList((prev) =>
       prev.map((s) => {
-        if (s.tanggal !== tanggal) return s
+        if (s.kunci !== kunci) return s
         return {
           ...s,
           absensi: {
@@ -177,7 +182,7 @@ export default function DrafMultiSesi({ kelasId, kelasNama, data, onKembali, onT
     const belumKonfirmasi = sesiTerpilih.filter((s) => s.di_luar_jadwal && !s.konfirmasiDiLuarJadwal)
     if (belumKonfirmasi.length > 0) {
       return toast.error(
-        `Sesi di luar jadwal belum dikonfirmasi: ${belumKonfirmasi.map((s) => s.tanggal).join(', ')}. ` +
+        `Sesi di luar jadwal belum dikonfirmasi: ${belumKonfirmasi.map(labelSesi).join(', ')}. ` +
           'Centang konfirmasi pada sesi tersebut, atau batalkan pilihannya.'
       )
     }
@@ -190,7 +195,7 @@ export default function DrafMultiSesi({ kelasId, kelasNama, data, onKembali, onT
     )
     if (tanpaJam.length > 0) {
       return toast.error(
-        `Isi jam mulai${tutupSesi ? ' dan selesai' : ''} untuk sesi tanpa jadwal: ${tanpaJam.map((s) => s.tanggal).join(', ')}.`
+        `Isi jam mulai${tutupSesi ? ' dan selesai' : ''} untuk sesi tanpa jadwal: ${tanpaJam.map(labelSesi).join(', ')}.`
       )
     }
 
@@ -253,10 +258,10 @@ export default function DrafMultiSesi({ kelasId, kelasNama, data, onKembali, onT
           <span>Rekap Absensi Multi-Hari / Bulanan: Kelas {kelasNama}</span>
         </div>
         <p className="text-sm text-muted-foreground">
-          AI berhasil mengekstrak <strong>{hasil.total_sesi} tanggal pertemuan</strong>.
+          AI berhasil mengekstrak <strong>{hasil.total_sesi} sesi pertemuan</strong>.
           {sesiDilewati.length > 0 && (
             <span className="text-amber-700 dark:text-amber-400 font-medium">
-              {' '}{sesiDilewati.length} tanggal sudah ada di database dan otomatis dilewati (skip) agar tidak ganda.
+              {' '}{sesiDilewati.length} sesi sudah ada di database dan otomatis dilewati (skip) agar tidak ganda.
             </span>
           )}
         </p>
@@ -378,7 +383,7 @@ export default function DrafMultiSesi({ kelasId, kelasNama, data, onKembali, onT
           {sesiList.map((s) => {
             const dateObj = parseISO(s.tanggal)
             const labelTanggal = format(dateObj, 'EEEE, dd MMMM yyyy', { locale: localeId })
-            const isExpanded = expandedTanggal === s.tanggal
+            const isExpanded = expandedKunci === s.kunci
 
             // Ringkasan presensi sesi ini
             const values = Object.values(s.absensi)
@@ -389,7 +394,7 @@ export default function DrafMultiSesi({ kelasId, kelasNama, data, onKembali, onT
 
             return (
               <div
-                key={s.tanggal}
+                key={s.kunci}
                 className={cn(
                   'rounded-lg border transition-all',
                   s.sudah_ada
@@ -408,7 +413,7 @@ export default function DrafMultiSesi({ kelasId, kelasNama, data, onKembali, onT
                     onChange={(e) => {
                       setSesiList((prev) =>
                         prev.map((item) =>
-                          item.tanggal === s.tanggal ? { ...item, terpilih: e.target.checked } : item
+                          item.kunci === s.kunci ? { ...item, terpilih: e.target.checked } : item
                         )
                       )
                     }}
@@ -417,7 +422,7 @@ export default function DrafMultiSesi({ kelasId, kelasNama, data, onKembali, onT
 
                   <div
                     className="flex-1 min-w-0 cursor-pointer"
-                    onClick={() => setExpandedTanggal(isExpanded ? null : s.tanggal)}
+                    onClick={() => setExpandedKunci(isExpanded ? null : s.kunci)}
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-medium">{labelTanggal}</span>
@@ -456,7 +461,7 @@ export default function DrafMultiSesi({ kelasId, kelasNama, data, onKembali, onT
                     type="button"
                     variant="ghost"
                     size="sm"
-                    onClick={() => setExpandedTanggal(isExpanded ? null : s.tanggal)}
+                    onClick={() => setExpandedKunci(isExpanded ? null : s.kunci)}
                     className="size-8 p-0"
                     aria-label="Detail presensi sesi"
                   >
@@ -477,7 +482,7 @@ export default function DrafMultiSesi({ kelasId, kelasNama, data, onKembali, onT
                         type="checkbox"
                         checked={s.konfirmasiDiLuarJadwal}
                         onChange={(e) =>
-                          ubahSesi(s.tanggal, {
+                          ubahSesi(s.kunci, {
                             konfirmasiDiLuarJadwal: e.target.checked,
                             terpilih: e.target.checked,
                           })
@@ -498,7 +503,7 @@ export default function DrafMultiSesi({ kelasId, kelasNama, data, onKembali, onT
                           <input
                             type="time"
                             value={s.jam_mulai}
-                            onChange={(e) => ubahSesi(s.tanggal, { jam_mulai: e.target.value })}
+                            onChange={(e) => ubahSesi(s.kunci, { jam_mulai: e.target.value })}
                             className={inputClass}
                           />
                         </Field>
@@ -506,13 +511,13 @@ export default function DrafMultiSesi({ kelasId, kelasNama, data, onKembali, onT
                           <input
                             type="time"
                             value={s.jam_selesai}
-                            onChange={(e) => ubahSesi(s.tanggal, { jam_selesai: e.target.value })}
+                            onChange={(e) => ubahSesi(s.kunci, { jam_selesai: e.target.value })}
                             className={inputClass}
                           />
                         </Field>
                       </div>
                     )}
-                    <p className="text-xs font-semibold text-muted-foreground">Presensi Murid ({s.tanggal}):</p>
+                    <p className="text-xs font-semibold text-muted-foreground">Presensi Murid ({labelSesi(s)}):</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {referensi.murid.map((m) => {
                         const val = s.absensi[m.id]
@@ -529,7 +534,7 @@ export default function DrafMultiSesi({ kelasId, kelasNama, data, onKembali, onT
                                   key={sm.key}
                                   type="button"
                                   title={sm.key}
-                                  onClick={() => ubahMurid(s.tanggal, m.id, sm.key)}
+                                  onClick={() => ubahMurid(s.kunci, m.id, sm.key)}
                                   className={cn(
                                     'size-7 sm:size-8 rounded-lg border text-xs font-medium transition-colors',
                                     status === sm.key ? sm.active : sm.idle
