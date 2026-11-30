@@ -11,7 +11,7 @@ import { getMuridColumns, STATUS_LABEL, STATUS_CLASS } from '@/components/murid/
 import { DeleteDialog } from '@/components/ui/delete-dialog'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Pagination } from '@/components/ui/pagination'
-import { ExportButton } from '@/components/ui/export-button'
+import { ExportButton, ExportColumn } from '@/components/ui/export-button'
 import { ImportButton } from '@/components/ui/import-button'
 import { MultiSelect } from '@/components/ui/multi-select'
 import { Tab, Mode } from '@/types/common'
@@ -21,6 +21,20 @@ import { toast } from 'sonner'
 import { MuridFormData } from '@/lib/schemas/murid'
 import { Calendar, CalendarX, MapPin } from 'lucide-react'
 import { useIsSuperAdmin } from '@/hooks/useAuth'
+
+const EXPORT_COLUMNS: ExportColumn[] = [
+  { key: 'nama', label: 'Nama' },
+  { key: 'tempat_lahir', label: 'Tempat Lahir' },
+  { key: 'jenis_kelamin', label: 'Jenis Kelamin' },
+  { key: 'tanggal_lahir', label: 'Tanggal Lahir' },
+  { key: 'tanggal_masuk', label: 'Tanggal Masuk' },
+  { key: 'kelas', label: 'Kelas' },
+  { key: 'status', label: 'Status' },
+  { key: 'nama_wali', label: 'Nama Wali' },
+  { key: 'hp_wali', label: 'No. HP Wali' },
+  { key: 'pekerjaan_wali', label: 'Pekerjaan Wali' },
+  { key: 'alamat', label: 'Alamat' },
+]
 
 export default function MuridPage() {
   const isSuperAdmin = useIsSuperAdmin()
@@ -33,6 +47,7 @@ export default function MuridPage() {
   const [isCekDampak, setIsCekDampak] = useState(false)
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<MuridStatus | ''>('')
+  const [jenisKelamin, setJenisKelamin] = useState<'L' | 'P' | ''>('')
   const [kelasIds, setKelasIds] = useState<number[]>([])
   const [usiaMin, setUsiaMin] = useState('')
   const [usiaMax, setUsiaMax] = useState('')
@@ -41,6 +56,7 @@ export default function MuridPage() {
   const { data, isLoading } = useMuridList({
     search,
     status: status || undefined,
+    jenis_kelamin: jenisKelamin || undefined,
     kelas_id: kelasIds.length ? kelasIds : undefined,
     usia_min: usiaMin ? Number(usiaMin) : undefined,
     usia_max: usiaMax ? Number(usiaMax) : undefined,
@@ -63,6 +79,7 @@ export default function MuridPage() {
     const params = new URLSearchParams()
     if (search) params.set('search', search)
     if (status) params.set('status', status)
+    if (jenisKelamin) params.set('jenis_kelamin', jenisKelamin)
     kelasIds.forEach((id) => params.append('kelas_id[]', String(id)))
     if (usiaMin) params.set('usia_min', usiaMin)
     if (usiaMax) params.set('usia_max', usiaMax)
@@ -199,6 +216,15 @@ export default function MuridPage() {
                   <option key={value} value={value}>{label}</option>
                 ))}
               </select>
+              <select
+                value={jenisKelamin}
+                onChange={(e) => { setJenisKelamin(e.target.value as 'L' | 'P' | ''); setPage(1) }}
+                className="h-9 border border-border rounded-lg px-3 text-sm bg-background outline-none focus:border-ring transition-colors"
+              >
+                <option value="">Semua jenis kelamin</option>
+                <option value="L">Laki-laki</option>
+                <option value="P">Perempuan</option>
+              </select>
               <MultiSelect
                 options={(kelasData?.data ?? []).map((k) => ({ value: k.id, label: k.nama }))}
                 selected={kelasIds}
@@ -246,6 +272,7 @@ export default function MuridPage() {
                   />
                 )}
                 <ExportButton
+                  columns={EXPORT_COLUMNS}
                   excelUrl={`/api/export/murid?${buildExportParams()}`}
                   pdfUrl={`/api/export/murid/pdf?${buildExportParams()}`}
                   filePrefix="data-murid"

@@ -49,6 +49,7 @@ export interface MuridDeleteImpact {
 export interface MuridFilters {
   search?: string
   status?: MuridStatus
+  jenis_kelamin?: 'L' | 'P'
   kelas_id?: number[]
   usia_min?: number
   usia_max?: number
