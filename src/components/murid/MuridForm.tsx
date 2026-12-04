@@ -30,12 +30,13 @@ export default function MuridForm({ defaultValues, fotoUrl, onSubmit, onCancel, 
   const [step, setStep] = useState(0)
   const [fotoName, setFotoName] = useState<string | null>(null)
 
-  const { register, handleSubmit, control, trigger, setValue, formState: { errors } } = useForm<MuridFormData>({
+  const { register, handleSubmit, control, trigger, setValue, watch, formState: { errors } } = useForm<MuridFormData>({
     resolver: zodResolver(muridSchema),
     defaultValues: { status: 'aktif' as const, jenis_kelamin: 'L' as const, wali: [], ...defaultValues },
   })
 
   const { fields, append, remove } = useFieldArray({ control, name: 'wali' })
+  const keluarDariKelas = defaultValues?.status === 'aktif' && watch('status') !== 'aktif'
 
   const goToStep2 = async () => {
     const valid = await trigger(['nama', 'tempat_lahir', 'jenis_kelamin', 'tanggal_lahir', 'tanggal_masuk', 'status'])
@@ -111,6 +112,11 @@ export default function MuridForm({ defaultValues, fotoUrl, onSubmit, onCancel, 
                   <option value="alumni">Alumni</option>
                   <option value="pindah">Pindah</option>
                 </select>
+                {keluarDariKelas && (
+                  <p className="text-xs text-amber-600 mt-1">
+                    Murid akan dikeluarkan dari kelasnya per hari ini dan tidak lagi dicatat di absensi sesi berikutnya.
+                  </p>
+                )}
               </Field>
 
               <Field label="Tempat Lahir" error={errors.tempat_lahir?.message}>
