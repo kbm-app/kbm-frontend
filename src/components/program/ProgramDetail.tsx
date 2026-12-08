@@ -30,10 +30,11 @@ interface ProgramDetailProps {
   onDelete: (p: Program) => void
   onTambahJadwal: () => void
   canManage: boolean
+  initialTab?: DetailTab
 }
 
-export function ProgramDetail({ selected, onEdit, onDelete, onTambahJadwal, canManage }: ProgramDetailProps) {
-  const [tab, setTab] = useState<DetailTab>('info')
+export function ProgramDetail({ selected, onEdit, onDelete, onTambahJadwal, canManage, initialTab = 'info' }: ProgramDetailProps) {
+  const [tab, setTab] = useState<DetailTab>(initialTab)
   const [kelasIdToAdd, setKelasIdToAdd] = useState<string>('')
   const [deleteKelasId, setDeleteKelasId] = useState<number | null>(null)
   const [deleteJadwalId, setDeleteJadwalId] = useState<number | null>(null)

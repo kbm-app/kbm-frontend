@@ -14,6 +14,7 @@ import { Plus, Pencil, Trash2 } from 'lucide-react'
 import { ExportButton } from '@/components/ui/export-button'
 import { format } from 'date-fns'
 import { id as localeId } from 'date-fns/locale'
+import { useFilterState } from '@/stores/useFilterStore'
 
 const rupiah = (n: number | string) =>
   new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(n))
@@ -26,8 +27,8 @@ interface Props {
 }
 
 export function TransaksiTab({ kelasId, kategoriList, onTambah, onEdit }: Props) {
-  const [bulan, setBulan] = useState(new Date().getMonth() + 1)
-  const [tahun, setTahun] = useState(new Date().getFullYear())
+  const [bulan, setBulan] = useFilterState('kas.bulan', new Date().getMonth() + 1)
+  const [tahun, setTahun] = useFilterState('kas.tahun', new Date().getFullYear())
   const [deleteTarget, setDeleteTarget] = useState<KasTransaksi | null>(null)
 
   const filters: KasFilters = { kelas_id: kelasId, bulan, tahun }

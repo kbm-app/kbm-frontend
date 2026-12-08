@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import LoginForm from '@/components/auth/LoginForm'
 import { useMe } from '@/hooks/useAuth'
+import { tujuanSetelahLogin } from '@/lib/redirect'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -12,7 +13,7 @@ export default function LoginPage() {
   const { data: user } = useMe({ retry: false })
 
   useEffect(() => {
-    if (user) router.replace('/dashboard')
+    if (user) router.replace(tujuanSetelahLogin(window.location.search, user))
   }, [user, router])
 
   return (

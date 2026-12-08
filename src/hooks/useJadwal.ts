@@ -38,7 +38,10 @@ export const useCreateJadwal = () => {
   return useMutation({
     mutationFn: (payload: JadwalFormData) =>
       api.post<{ jadwal: Jadwal }>('/api/jadwal', payload),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['jadwal'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['jadwal'] })
+      queryClient.invalidateQueries({ queryKey: ['program'] })
+    },
   })
 }
 

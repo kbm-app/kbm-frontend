@@ -2,14 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import api, { withAuthTransition } from '@/lib/axios'
 import { useAuthStore } from '@/stores/useAuthStore'
-import { User, UserRole } from '@/types/user'
-
-const ROLE_REDIRECT: Record<UserRole, string> = {
-  super_admin: '/dashboard',
-  pengajar: '/dashboard',
-  murid: '/dashboard',
-  wali_murid: '/dashboard',
-}
+import { tujuanSetelahLogin } from '@/lib/redirect'
+import { User } from '@/types/user'
+import { resetFilter } from '@/stores/useFilterStore'
 
 export const useLogin = () => {
   const router = useRouter()
@@ -28,9 +23,10 @@ export const useLogin = () => {
     onSuccess: ({ user }) => {
       // Buang cache (termasuk error 401 dari sebelum login) agar tidak ada data akun lain
       queryClient.clear()
+      resetFilter()
       queryClient.setQueryData(['auth/me'], user)
       setUser(user)
-      router.push(ROLE_REDIRECT[user.role])
+      router.push(tujuanSetelahLogin(window.location.search, user))
     },
   })
 }
@@ -45,6 +41,7 @@ export const useLogout = () => {
     onSuccess: () => {
       clearUser()
       queryClient.clear()
+      resetFilter()
       router.push('/login')
     },
   })

@@ -20,6 +20,7 @@ import TabRekapMurid from '@/components/absensi/TabRekapMurid'
 import { RiwayatList } from '@/components/absensi/RiwayatList'
 import { DaftarLibur } from '@/components/libur/DaftarLibur'
 import { MultiSelect } from '@/components/ui/multi-select'
+import { simpanFilter } from '@/stores/useFilterStore'
 
 type TabTetap = 'berlangsung' | 'riwayat' | 'rekap-kelas' | 'rekap-murid'
 type TabDinamis = 'buka-sesi' | 'sesi-berlangsung' | 'detail-sesi'
@@ -36,7 +37,6 @@ export default function AbsensiPage() {
   const [tab, setTab] = useState<Tab>('berlangsung')
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [tabAsal, setTabAsal] = useState<TabTetap>('berlangsung')
-  const [rekapMurid, setRekapMurid] = useState<{ id: number; nama: string; bulan?: number; tahun?: number } | undefined>()
 
   const [kelasId, setKelasId] = useState<number | undefined>()
   // Riwayat bisa memfilter beberapa kelas sekaligus; kosong = semua kelas
@@ -81,7 +81,9 @@ export default function AbsensiPage() {
   }
 
   const pindahKeRekapMurid = (muridId: number, muridNama: string, periode?: { bulan: number; tahun: number }) => {
-    setRekapMurid({ id: muridId, nama: muridNama, ...periode })
+    simpanFilter('absensi.rekapMurid.murid', { id: muridId, nama: muridNama })
+    simpanFilter('absensi.rekapMurid.bulan', periode?.bulan ?? new Date().getMonth() + 1)
+    simpanFilter('absensi.rekapMurid.tahun', periode?.tahun ?? new Date().getFullYear())
     setTab('rekap-murid')
   }
 
@@ -254,7 +256,7 @@ export default function AbsensiPage() {
 
       {/* ===== Tab: Rekap Murid ===== */}
       {tab === 'rekap-murid' && (
-        <TabRekapMurid initialMurid={rekapMurid} />
+        <TabRekapMurid />
       )}
 
       {/* ===== Tab Dinamis: Buka Sesi ===== */}

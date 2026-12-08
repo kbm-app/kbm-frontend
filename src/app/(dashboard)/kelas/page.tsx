@@ -21,6 +21,7 @@ export default function KelasPage() {
   const [tab, setTab] = useState<Tab>('daftar')
   const [mode, setMode] = useState<Mode>('tambah')
   const [selected, setSelected] = useState<Kelas | null>(null)
+  const [editDariDetail, setEditDariDetail] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<Kelas | null>(null)
   const [search, setSearch] = useState('')
   const [filterAktif, setFilterAktif] = useState<boolean | undefined>(true)
@@ -32,9 +33,15 @@ export default function KelasPage() {
   const { mutate: deleteKelas, isPending: isDeleting } = useDeleteKelas()
 
   const openCreate = () => { setMode('tambah'); setSelected(null); setTab('form') }
-  const openEdit = (k: Kelas) => { setMode('edit'); setSelected(k); setTab('form') }
+  const openEdit = (k: Kelas) => { setEditDariDetail(tab === 'form' && mode === 'detail'); setMode('edit'); setSelected(k); setTab('form') }
   const openDetail = (k: Kelas) => { setMode('detail'); setSelected(k); setTab('form') }
   const goBack = () => { setTab('daftar'); setSelected(null) }
+  // Batal atau simpan: kembali ke tempat form edit dibuka (detail atau daftar)
+  const selesaiEdit = (terbaru?: Kelas) => {
+    if (!editDariDetail || !selected) return goBack()
+    setSelected({ ...selected, ...terbaru })
+    setMode('detail')
+  }
 
   const tabLabel = tab === 'form'
     ? mode === 'tambah' ? 'Tambah Kelas'
@@ -51,7 +58,7 @@ export default function KelasPage() {
 
   const handleUpdate = (formData: KelasFormData) => {
     updateKelas(formData, {
-      onSuccess: () => { toast.success('Kelas berhasil diperbarui'); goBack() },
+      onSuccess: (res) => { toast.success('Kelas berhasil diperbarui'); selesaiEdit(res.data.kelas) },
       onError: () => toast.error('Gagal memperbarui kelas, coba lagi'),
     })
   }
@@ -312,7 +319,7 @@ export default function KelasPage() {
           }}
           onSubmit={handleUpdate}
           isLoading={isUpdating}
-          onCancel={goBack}
+          onCancel={() => selesaiEdit()}
         />
       )}
 

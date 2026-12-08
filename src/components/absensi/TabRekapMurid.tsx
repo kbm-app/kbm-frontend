@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useMemo } from 'react'
 import {
   eachDayOfInterval, endOfMonth, endOfWeek, format, isSameMonth, startOfMonth, startOfWeek,
 } from 'date-fns'
@@ -18,30 +18,20 @@ import { AlertTriangle, ChevronLeft, ChevronRight, User, X } from 'lucide-react'
 import {
   AMBANG_ALPHA_PERHATIAN, AMBANG_KEHADIRAN_RENDAH, STATUS_HURUF, perluPerhatian, warnaPersen,
 } from './kehadiran'
-
-interface Props {
-  initialMurid?: { id: number; nama: string; bulan?: number; tahun?: number }
-}
+import { useFilterState } from '@/stores/useFilterStore'
 
 const NAMA_HARI = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
 const URUTAN_STATUS: StatusAbsensiMurid[] = ['hadir', 'terlambat', 'izin', 'sakit', 'alpha']
 
-export default function TabRekapMurid({ initialMurid }: Props) {
-  const [selectedMurid, setSelectedMurid] = useState<Murid | null>(null)
-  const [bulan, setBulan] = useState(initialMurid?.bulan ?? new Date().getMonth() + 1)
-  const [tahun, setTahun] = useState(initialMurid?.tahun ?? new Date().getFullYear())
+export default function TabRekapMurid() {
+  const [selectedMurid, setSelectedMurid] = useFilterState<Pick<Murid, 'id' | 'nama'> | null>('absensi.rekapMurid.murid', null)
+  const [bulan, setBulan] = useFilterState('absensi.rekapMurid.bulan', new Date().getMonth() + 1)
+  const [tahun, setTahun] = useFilterState('absensi.rekapMurid.tahun', new Date().getFullYear())
 
   const muridId = selectedMurid?.id ?? 0
 
   const { data: rekap, isLoading } = useRekapSatuMurid(muridId, { bulan, tahun })
   const { data: tren } = useTrenSatuMurid(muridId, { bulan, tahun, jumlah: 6 })
-
-  // Pre-select murid saat navigasi dari Tab Rekap Kelas
-  useEffect(() => {
-    if (initialMurid) {
-      setSelectedMurid({ id: initialMurid.id, nama: initialMurid.nama } as Murid)
-    }
-  }, [initialMurid?.id])
 
   const gantiBulan = (b: number, t: number) => { setBulan(b); setTahun(t) }
   const geserBulan = (delta: number) => {
@@ -54,14 +44,9 @@ export default function TabRekapMurid({ initialMurid }: Props) {
       {/* Filter */}
       <div className="flex items-center gap-2 flex-wrap">
         <div className="w-full sm:w-60">
-          {/*
-           * key berubah saat initialMurid berbeda, sehingga autocomplete
-           * remount dengan defaultInputValue terbaru dari navigasi rekap kelas.
-           */}
           <MuridAutocomplete
-            key={initialMurid?.id ?? 'manual'}
             selectedId={muridId || undefined}
-            defaultInputValue={initialMurid?.nama}
+            defaultInputValue={selectedMurid?.nama}
             onSelect={(m) => setSelectedMurid(m)}
             placeholder="Cari nama murid..."
           />
@@ -90,6 +75,7 @@ export default function TabRekapMurid({ initialMurid }: Props) {
       {muridId > 0 && !isLoading && rekap && (
         <RekapMuridIsi
           key={`${muridId}-${bulan}-${tahun}`}
+          filterKey={`absensi.rekapMurid.tanggal.${muridId}-${bulan}-${tahun}`}
           nama={selectedMurid?.nama ?? `Murid #${muridId}`}
           absensi={rekap.data}
           persentase={rekap.persentase}
@@ -105,6 +91,7 @@ export default function TabRekapMurid({ initialMurid }: Props) {
 }
 
 function RekapMuridIsi({
+  filterKey,
   nama,
   absensi,
   persentase,
@@ -114,6 +101,7 @@ function RekapMuridIsi({
   onGantiBulan,
   onGeserBulan,
 }: {
+  filterKey: string
   nama: string
   absensi: AbsensiMurid[]
   persentase: number
@@ -123,7 +111,7 @@ function RekapMuridIsi({
   onGantiBulan: (bulan: number, tahun: number) => void
   onGeserBulan: (delta: number) => void
 }) {
-  const [tanggalDipilih, setTanggalDipilih] = useState<string | null>(null)
+  const [tanggalDipilih, setTanggalDipilih] = useFilterState<string | null>(filterKey, null)
 
   const urut = useMemo(
     () => [...absensi].sort((a, b) =>

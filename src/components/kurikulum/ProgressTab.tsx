@@ -15,6 +15,7 @@ import { BULAN_DARI_INDEX_JS, BULAN_LABEL, BULAN_TAHUN_AJARAN } from '@/lib/cons
 import { CheckCircle, ChevronDown, Pencil } from 'lucide-react'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { StatusProgressToggle } from './StatusProgressToggle'
+import { useFilterState } from '@/stores/useFilterStore'
 
 interface Props {
   kurikulumId: number
@@ -27,13 +28,13 @@ interface Props {
 }
 
 export function ProgressTab({ kurikulumId, kelasList = [], kelasDiajarIds = [], readOnly = false }: Props) {
-  const [subTab, setSubTab] = useState<'umum' | 'individu'>('umum')
+  const [subTab, setSubTab] = useFilterState<'umum' | 'individu'>(`kurikulum.${kurikulumId}.subTab`, 'umum')
   const perKelas = kelasList.length > 1
-  const [pilihKelasId, setPilihKelasId] = useState<number | null>(null)
+  const [pilihKelasId, setPilihKelasId] = useFilterState<number | null>(`kurikulum.${kurikulumId}.kelasId`, null)
   const kelasAwalId = kelasList.find((k) => kelasDiajarIds.includes(k.id))?.id ?? kelasList[0]?.id
   const kelasId = perKelas ? (pilihKelasId ?? kelasAwalId) : undefined
   // Default ke bulan berjalan agar pencapaian bulan ini langsung terlihat
-  const [filterBulan, setFilterBulan] = useState<string>(BULAN_DARI_INDEX_JS[new Date().getMonth()])
+  const [filterBulan, setFilterBulan] = useFilterState<string>(`kurikulum.${kurikulumId}.bulan`, BULAN_DARI_INDEX_JS[new Date().getMonth()])
   const [openMuridIds, setOpenMuridIds] = useState<Set<number>>(new Set())
 
   const [editingMetodeId, setEditingMetodeId] = useState<number | null>(null)

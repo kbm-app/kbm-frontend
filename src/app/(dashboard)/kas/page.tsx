@@ -13,6 +13,7 @@ import { formSelectClass } from '@/components/ui/field'
 import { bulanOptions, tahunOptions } from '@/lib/date-options'
 import { cn } from '@/lib/utils'
 import { TrendingUp, TrendingDown, ChevronRight } from 'lucide-react'
+import { useFilterState } from '@/stores/useFilterStore'
 
 type KasTab = 'daftar' | 'detail'
 type SubTab = 'transaksi' | 'catat' | 'rekap'
@@ -27,8 +28,8 @@ export default function KasPage() {
   const [subTab,      setSubTab]      = useState<SubTab>('transaksi')
   const [selected,    setSelected]    = useState<KasDashboardItem | null>(null)
   const [editTarget,  setEditTarget]  = useState<KasTransaksi | null>(null)
-  const [bulan, setBulan] = useState(new Date().getMonth() + 1)
-  const [tahun, setTahun] = useState(new Date().getFullYear())
+  const [bulan, setBulan] = useFilterState('kas.bulan', new Date().getMonth() + 1)
+  const [tahun, setTahun] = useFilterState('kas.tahun', new Date().getFullYear())
 
   const { data: items = [], isLoading } = useKasDashboard(bulan, tahun)
   const { data: kategoriList = [] }     = useKasKategori()
