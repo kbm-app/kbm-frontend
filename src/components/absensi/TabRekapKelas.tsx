@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { format } from 'date-fns'
 import { id as localeId } from 'date-fns/locale'
 import { usePertemuanList, useRekapAbsensiMurid } from '@/hooks/useAbsensi'
@@ -17,6 +17,7 @@ import {
   AMBANG_ALPHA_PERHATIAN, AMBANG_KEHADIRAN_RENDAH, KehadiranBar, LegendKehadiran, RincianKehadiran,
   STATUS_HURUF, Stat, hitungPersen, perluPerhatian, warnaPersen,
 } from './kehadiran'
+import { useFilterState } from '@/stores/useFilterStore'
 
 type PilihMurid = (muridId: number, muridNama: string, periode?: { bulan: number; tahun: number }) => void
 
@@ -66,10 +67,10 @@ function RincianStatus({ m }: { m: RekapMuridItem }) {
 }
 
 export default function TabRekapKelas({ onSelectMurid }: Props) {
-  const [kelasId, setKelasId] = useState<number | undefined>()
-  const [kelasNama, setKelasNama] = useState('')
-  const [bulan, setBulan] = useState(new Date().getMonth() + 1)
-  const [tahun, setTahun] = useState(new Date().getFullYear())
+  const [kelasId, setKelasId] = useFilterState<number | undefined>('absensi.rekapKelas.kelasId', undefined)
+  const [kelasNama, setKelasNama] = useFilterState('absensi.rekapKelas.kelasNama', '')
+  const [bulan, setBulan] = useFilterState('absensi.rekapKelas.bulan', new Date().getMonth() + 1)
+  const [tahun, setTahun] = useFilterState('absensi.rekapKelas.tahun', new Date().getFullYear())
 
   const { data: kelasList } = useKelasList({ is_aktif: true })
 
@@ -248,8 +249,8 @@ function RekapSatuKelas({
   onKembali: () => void
   onSelectMurid: PilihMurid
 }) {
-  const [urutan, setUrutan] = useState<Urutan>('terendah')
-  const [tampilan, setTampilan] = useState<Tampilan>('ringkas')
+  const [urutan, setUrutan] = useFilterState<Urutan>('absensi.rekapKelas.urutan', 'terendah')
+  const [tampilan, setTampilan] = useFilterState<Tampilan>('absensi.rekapKelas.tampilan', 'ringkas')
   const { data: rekap, isLoading } = useRekapAbsensiMurid({ kelas_id: kelasId, bulan, tahun })
   // Bawa periode yang sedang dilihat ke Rekap Murid
   const pilihMurid = (id: number, nama: string) => onSelectMurid(id, nama, { bulan, tahun })

@@ -1,11 +1,11 @@
 'use client'
 
-import { useState } from 'react'
 import { useKasRekap } from '@/hooks/useKas'
 import { Field, formSelectClass } from '@/components/ui/field'
 import { PageLoading } from '@/components/ui/page-loading'
 import { bulanOptions, tahunOptions } from '@/lib/date-options'
 import { cn } from '@/lib/utils'
+import { useFilterState } from '@/stores/useFilterStore'
 
 const rupiah = (n: number) =>
   new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n)
@@ -15,8 +15,8 @@ interface Props {
 }
 
 export function RekapTab({ kelasId }: Props) {
-  const [bulan, setBulan] = useState(new Date().getMonth() + 1)
-  const [tahun, setTahun] = useState(new Date().getFullYear())
+  const [bulan, setBulan] = useFilterState('kas.bulan', new Date().getMonth() + 1)
+  const [tahun, setTahun] = useFilterState('kas.tahun', new Date().getFullYear())
 
   const { data: rekap, isLoading } = useKasRekap(kelasId, bulan, tahun)
 

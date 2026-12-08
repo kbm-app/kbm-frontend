@@ -28,6 +28,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { duplikatKurikulumSchema } from '@/lib/schemas/kurikulum'
 import { Tab, Mode } from '@/types/common'
 import { useIsSuperAdmin } from '@/hooks/useAuth'
+import { useFilterState } from '@/stores/useFilterStore'
 
 export default function KurikulumPage() {
   const isSuperAdmin = useIsSuperAdmin()
@@ -39,8 +40,8 @@ export default function KurikulumPage() {
   const [deleteTarget, setDeleteTarget] = useState<Kurikulum | null>(null)
   const [duplikatTarget, setDuplikatTarget] = useState<Kurikulum | null>(null)
 
-  const [filterKelasId, setFilterKelasId] = useState<number | undefined>()
-  const [filterTahunAjaran, setFilterTahunAjaran] = useState<string>(getCurrentTahunAjaran())
+  const [filterKelasId, setFilterKelasId] = useFilterState<number | undefined>('kurikulum.kelasId', undefined)
+  const [filterTahunAjaran, setFilterTahunAjaran] = useFilterState<string>('kurikulum.tahunAjaran', getCurrentTahunAjaran())
 
   const { data: kurikulumList, isLoading } = useKurikulumList({
     kelas_id: filterKelasId,

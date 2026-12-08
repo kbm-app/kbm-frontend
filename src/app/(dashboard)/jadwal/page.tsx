@@ -17,6 +17,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { DetailRow } from '@/components/ui/detail-row'
 import { formSelectClass } from '@/components/ui/field'
 import { cn } from '@/lib/utils'
+import { pathInternal } from '@/lib/redirect'
 import { namaPengajar } from '@/lib/jadwal'
 import { toast } from 'sonner'
 import { addYears, format } from 'date-fns'
@@ -71,6 +72,12 @@ function JadwalPageContent() {
   const openCreate = () => { setMode('tambah'); setSelected(null); setTab('form') }
   const openGanti = (j: Jadwal) => { setMode('ganti'); setSelected(j); setTab('form') }
   const goBack = () => { setTab('daftar'); setSelected(null); router.replace('/jadwal') }
+  // Form tambah yang dibuka dari halaman lain kembali ke halaman itu
+  const selesaiTambah = () => {
+    const asal = pathInternal(searchParams.get('redirect'))
+    if (asal) router.replace(asal)
+    else goBack()
+  }
 
   const resetFilters = () => {
     setFilterProgramId(undefined)
@@ -86,7 +93,7 @@ function JadwalPageContent() {
 
   const handleCreate = (formData: JadwalFormData) => {
     createJadwal(formData, {
-      onSuccess: () => { toast.success('Jadwal berhasil ditambahkan'); goBack() },
+      onSuccess: () => { toast.success('Jadwal berhasil ditambahkan'); selesaiTambah() },
       onError: (err: any) => toast.error(err?.response?.data?.message ?? 'Gagal menambahkan jadwal'),
     })
   }
@@ -440,7 +447,7 @@ function JadwalPageContent() {
 
       {/* ── Tab: Tambah ── */}
       {tab === 'form' && mode === 'tambah' && (
-        <JadwalForm onSubmit={handleCreate} isLoading={isCreating} onCancel={goBack} />
+        <JadwalForm onSubmit={handleCreate} isLoading={isCreating} onCancel={selesaiTambah} />
       )}
 
       {/* ── Tab: Ganti ── */}

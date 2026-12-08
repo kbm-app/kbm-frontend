@@ -25,6 +25,7 @@ export default function PengajarPage() {
   const [tab, setTab] = useState<Tab>('daftar')
   const [mode, setMode] = useState<Mode>('tambah')
   const [selected, setSelected] = useState<Pengajar | null>(null)
+  const [editDariDetail, setEditDariDetail] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<Pengajar | null>(null)
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
@@ -40,9 +41,15 @@ export default function PengajarPage() {
   )
 
   const openCreate = () => { setMode('tambah'); setSelected(null); setTab('form') }
-  const openEdit = (p: Pengajar) => { setMode('edit'); setSelected(p); setTab('form') }
+  const openEdit = (p: Pengajar) => { setEditDariDetail(tab === 'form' && mode === 'detail'); setMode('edit'); setSelected(p); setTab('form') }
   const openDetail = (p: Pengajar) => { setMode('detail'); setSelected(p); setTab('form') }
   const goBack = () => { setTab('daftar'); setSelected(null) }
+  // Batal atau simpan: kembali ke tempat form edit dibuka (detail atau daftar)
+  const selesaiEdit = (terbaru?: Pengajar) => {
+    if (!editDariDetail || !selected) return goBack()
+    setSelected({ ...selected, ...terbaru })
+    setMode('detail')
+  }
 
   const tabLabel = tab === 'form'
     ? mode === 'tambah' ? 'Tambah Pengajar'
@@ -59,7 +66,7 @@ export default function PengajarPage() {
 
   const handleUpdate = (formData: PengajarFormData) => {
     updatePengajar(formData, {
-      onSuccess: () => { toast.success('Pengajar berhasil diperbarui'); goBack() },
+      onSuccess: (res) => { toast.success('Pengajar berhasil diperbarui'); selesaiEdit(res.data.pengajar) },
       onError: () => toast.error('Gagal memperbarui pengajar, coba lagi'),
     })
   }
@@ -250,7 +257,7 @@ export default function PengajarPage() {
           defaultUser={selected.user}
           onSubmit={handleUpdate}
           isLoading={isUpdating}
-          onCancel={goBack}
+          onCancel={() => selesaiEdit()}
         />
       )}
 

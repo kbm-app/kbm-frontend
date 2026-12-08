@@ -23,6 +23,7 @@ export default function UsersPage() {
   const [tab, setTab] = useState<Tab>('daftar')
   const [mode, setMode] = useState<Mode>('tambah')
   const [selected, setSelected] = useState<User | null>(null)
+  const [editDariDetail, setEditDariDetail] = useState(false)
   const [search, setSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState<UserRole | ''>('')
   const [activeFilter, setActiveFilter] = useState<'' | 'true' | 'false'>('')
@@ -49,9 +50,16 @@ export default function UsersPage() {
   }
 
   const openCreate = () => { setMode('tambah'); setSelected(null); setApiErrors(undefined); setTab('form') }
-  const openEdit = (user: User) => { setMode('edit'); setSelected(user); setApiErrors(undefined); setTab('form') }
+  const openEdit = (user: User) => { setEditDariDetail(tab === 'form' && mode === 'detail'); setMode('edit'); setSelected(user); setApiErrors(undefined); setTab('form') }
   const openDetail = (user: User) => { setMode('detail'); setSelected(user); setTab('form') }
   const goBack = () => { setTab('daftar'); setSelected(null); setApiErrors(undefined) }
+  // Batal atau simpan: kembali ke tempat form edit dibuka (detail atau daftar)
+  const selesaiEdit = (terbaru?: User) => {
+    if (!editDariDetail || !selected) return goBack()
+    setSelected({ ...selected, ...terbaru })
+    setApiErrors(undefined)
+    setMode('detail')
+  }
 
   const tabLabel = tab === 'form'
     ? mode === 'tambah' ? 'Tambah Pengguna'
@@ -63,7 +71,7 @@ export default function UsersPage() {
     setApiErrors(undefined)
     if (mode === 'edit' && selected) {
       updateUser(data as EditUserData, {
-        onSuccess: () => { toast.success('Pengguna berhasil diperbarui'); goBack() },
+        onSuccess: (res) => { toast.success('Pengguna berhasil diperbarui'); selesaiEdit(res.data.user) },
         onError: (err: any) => {
           const errors = err?.response?.data?.errors
           if (errors) setApiErrors(errors)
@@ -270,7 +278,7 @@ export default function UsersPage() {
             role: selected.role,
           }}
           onSubmit={handleSubmit}
-          onCancel={goBack}
+          onCancel={() => selesaiEdit()}
           isLoading={isUpdating}
           apiErrors={apiErrors}
         />

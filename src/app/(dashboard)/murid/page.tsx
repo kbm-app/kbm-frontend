@@ -41,6 +41,7 @@ export default function MuridPage() {
   const [tab, setTab] = useState<Tab>('daftar')
   const [mode, setMode] = useState<Mode>('tambah')
   const [selected, setSelected] = useState<Murid | null>(null)
+  const [editDariDetail, setEditDariDetail] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<Murid | null>(null)
   // Konfirmasi saat tanggal bergabung diubah & ada absensi sebelum tanggal itu
   const [konfirmasiTanggal, setKonfirmasiTanggal] = useState<{ data: MuridFormData; dampak: DampakTanggalMasuk } | null>(null)
@@ -87,9 +88,15 @@ export default function MuridPage() {
   }
 
   const openCreate = () => { setMode('tambah'); setSelected(null); setTab('form') }
-  const openEdit = (m: Murid) => { setMode('edit'); setSelected(m); setTab('form') }
+  const openEdit = (m: Murid) => { setEditDariDetail(tab === 'form' && mode === 'detail'); setMode('edit'); setSelected(m); setTab('form') }
   const openDetail = (m: Murid) => { setMode('detail'); setSelected(m); setTab('form') }
   const goBack = () => { setTab('daftar'); setSelected(null) }
+  // Batal atau simpan: kembali ke tempat form edit dibuka (detail atau daftar)
+  const selesaiEdit = (terbaru?: Murid) => {
+    if (!editDariDetail || !selected) return goBack()
+    setSelected({ ...selected, ...terbaru })
+    setMode('detail')
+  }
 
   const tabLabel = tab === 'form'
     ? mode === 'tambah' ? 'Tambah Murid'
@@ -108,7 +115,7 @@ export default function MuridPage() {
     const fd = toFormData(formData, 'PUT')
     if (hapusAbsensi) fd.append('hapus_absensi_sebelum_masuk', '1')
     updateMurid(fd, {
-      onSuccess: () => { toast.success('Murid berhasil diperbarui'); setKonfirmasiTanggal(null); goBack() },
+      onSuccess: (res) => { toast.success('Murid berhasil diperbarui'); setKonfirmasiTanggal(null); selesaiEdit(res.data.murid) },
       onError: () => toast.error('Gagal memperbarui murid, coba lagi'),
     })
   }
@@ -385,7 +392,7 @@ export default function MuridPage() {
             }}
             onSubmit={handleUpdate}
             isLoading={isUpdating || isCekDampak}
-            onCancel={goBack}
+            onCancel={() => selesaiEdit()}
           />
         )
       )}

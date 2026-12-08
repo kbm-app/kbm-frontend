@@ -1,7 +1,7 @@
 'use client'
 
-import { useState } from 'react'
-import { useProgramList, useCreateProgram, useUpdateProgram, useDeleteProgram, useToggleProgram } from '@/hooks/useProgram'
+import { Suspense, useState } from 'react'
+import { useProgramDetail, useProgramList, useCreateProgram, useUpdateProgram, useDeleteProgram, useToggleProgram } from '@/hooks/useProgram'
 import { Program, JENIS_LABEL, JENIS_COLOR } from '@/types/program'
 import { ProgramFormData } from '@/lib/schemas/program'
 import ProgramForm from '@/components/program/ProgramForm'
@@ -13,21 +13,27 @@ import { Tab, Mode } from '@/types/common'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 import { Eye, Pencil, Trash2, ToggleLeft } from 'lucide-react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { ExportButton } from '@/components/ui/export-button'
 import { useIsSuperAdmin } from '@/hooks/useAuth'
 
-export default function ProgramPage() {
+function ProgramPageContent() {
   const isSuperAdmin = useIsSuperAdmin()
   const [tab, setTab] = useState<Tab>('daftar')
   const [mode, setMode] = useState<Mode>('tambah')
   const [selected, setSelected] = useState<Program | null>(null)
+  const [editDariDetail, setEditDariDetail] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<Program | null>(null)
   const [search, setSearch] = useState('')
   const [filterAktif, setFilterAktif] = useState<boolean | undefined>(true)
   const [page, setPage] = useState(1)
 
   const router = useRouter()
+  const searchParams = useSearchParams()
+  // ?detail=<id> dipakai saat kembali dari halaman lain (mis. sesudah menambah jadwal)
+  const detailId = Number(searchParams.get('detail')) || 0
+  const { data: programDariUrl } = useProgramDetail(detailId)
+  const [sudahDibuka, setSudahDibuka] = useState(false)
 
   const { data, isLoading } = useProgramList({ search, is_aktif: filterAktif, page })
   const { mutate: createProgram, isPending: isCreating } = useCreateProgram()
@@ -36,9 +42,24 @@ export default function ProgramPage() {
   const { mutate: toggleProgram } = useToggleProgram()
 
   const openCreate = () => { setMode('tambah'); setSelected(null); setTab('form') }
-  const openEdit = (p: Program) => { setMode('edit'); setSelected(p); setTab('form') }
+  const openEdit = (p: Program) => { setEditDariDetail(tab === 'form' && mode === 'detail'); setMode('edit'); setSelected(p); setTab('form') }
   const openDetail = (p: Program) => { setMode('detail'); setSelected(p); setTab('form') }
-  const goBack = () => { setTab('daftar'); setSelected(null) }
+  const goBack = () => {
+    setTab('daftar')
+    setSelected(null)
+    if (detailId) router.replace('/program')
+  }
+  // Batal atau simpan: kembali ke tempat form edit dibuka (detail atau daftar)
+  const selesaiEdit = (terbaru?: Program) => {
+    if (!editDariDetail || !selected) return goBack()
+    setSelected({ ...selected, ...terbaru })
+    setMode('detail')
+  }
+
+  if (programDariUrl && !sudahDibuka) {
+    setSudahDibuka(true)
+    openDetail(programDariUrl)
+  }
 
   const tabLabel = tab === 'form'
     ? mode === 'tambah' ? 'Tambah Program'
@@ -55,7 +76,7 @@ export default function ProgramPage() {
 
   const handleUpdate = (formData: ProgramFormData) => {
     updateProgram(formData, {
-      onSuccess: () => { toast.success('Program berhasil diperbarui'); goBack() },
+      onSuccess: (res) => { toast.success('Program berhasil diperbarui'); selesaiEdit(res.data.program) },
       onError: (err: any) => toast.error(err?.response?.data?.message ?? 'Gagal memperbarui program'),
     })
   }
@@ -315,7 +336,7 @@ export default function ProgramPage() {
           }}
           onSubmit={handleUpdate}
           isLoading={isUpdating}
-          onCancel={goBack}
+          onCancel={() => selesaiEdit()}
         />
       )}
 
@@ -324,7 +345,11 @@ export default function ProgramPage() {
           selected={selected}
           onEdit={openEdit}
           onDelete={(p) => setDeleteTarget(p)}
-          onTambahJadwal={() => router.push('/jadwal?tambah=1')}
+          initialTab={searchParams.get('tab') === 'jadwal' ? 'jadwal' : 'info'}
+          onTambahJadwal={() => {
+            const kembali = `/program?detail=${selected.id}&tab=jadwal`
+            router.push(`/jadwal?tambah=1&redirect=${encodeURIComponent(kembali)}`)
+          }}
           canManage={isSuperAdmin}
         />
       )}
@@ -338,5 +363,13 @@ export default function ProgramPage() {
         isLoading={isDeleting}
       />
     </div>
+  )
+}
+
+export default function ProgramPage() {
+  return (
+    <Suspense>
+      <ProgramPageContent />
+    </Suspense>
   )
 }

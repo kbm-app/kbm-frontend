@@ -1,4 +1,5 @@
 import axios, { InternalAxiosRequestConfig } from 'axios'
+import { urlLogin } from '@/lib/redirect'
 
 declare module 'axios' {
   interface AxiosRequestConfig {
@@ -84,7 +85,7 @@ api.interceptors.response.use(
       typeof window !== 'undefined' && PUBLIC_PATHS.includes(window.location.pathname)
 
     if (error.response?.status === 401 && !isLoginRequest && !isOnPublicPage) {
-      window.location.href = '/login'
+      window.location.href = urlLogin(window.location.pathname + window.location.search)
     }
     return Promise.reject(error)
   }

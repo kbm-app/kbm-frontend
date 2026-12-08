@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import {
   addMonths, eachDayOfInterval, endOfMonth, endOfWeek, format,
   isSameMonth, startOfMonth, startOfWeek, subMonths,
@@ -14,6 +14,7 @@ import { useLiburList } from '@/hooks/useLibur'
 import { Libur } from '@/types/libur'
 import { cn } from '@/lib/utils'
 import { CalendarOff, ChevronLeft, ChevronRight, Pencil, Trash2 } from 'lucide-react'
+import { useFilterState } from '@/stores/useFilterStore'
 
 interface JadwalKalenderBulanProps {
   /** Semua jadwal (termasuk yang sudah/belum berlaku) — masa berlaku disaring per tanggal */
@@ -32,8 +33,8 @@ type JadwalHari = { jadwal: Jadwal; libur?: Libur }
 
 export function JadwalKalenderBulan({ jadwals, onDelete, onEdit, isSuperAdmin }: JadwalKalenderBulanProps) {
   const todayKey = toKey(new Date())
-  const [bulan, setBulan] = useState(() => startOfMonth(new Date()))
-  const [selectedKey, setSelectedKey] = useState(todayKey)
+  const [bulan, setBulan] = useFilterState('jadwal.kalender.bulan', () => startOfMonth(new Date()))
+  const [selectedKey, setSelectedKey] = useFilterState('jadwal.kalender.tanggal', todayKey)
 
   const days = useMemo(() => eachDayOfInterval({
     start: startOfWeek(startOfMonth(bulan), { weekStartsOn: 1 }),
